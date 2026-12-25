@@ -5,8 +5,8 @@ Responsive M13 Recovery Hub website with a Firebase-backed reservation flow, sta
 ## Local setup
 
 1. Install Node.js 20 or newer and the Firebase CLI.
-2. Create a Firebase project and enable **Authentication (Email/Password)**, **Cloud Firestore**, **Functions**, and **Hosting**.
-3. Copy `.env.example` to `.env.local` and fill in the Firebase web app configuration from Firebase Console. These are public client identifiers; never put service-account credentials in this file.
+2. Create a Firebase project and enable **Authentication (Email/Password)**, **Cloud Firestore**, and **Functions**.
+3. The app includes the M13 Firebase web app configuration as public client defaults. Copy `.env.example` to `.env.local` only if you need to override them. Never put service-account credentials in this file.
 4. Install dependencies and run the website:
 
    ```sh
@@ -29,11 +29,10 @@ Responsive M13 Recovery Hub website with a Firebase-backed reservation flow, sta
 
 7. Create the first admin user in Firebase Authentication. In the Firestore console, add `profiles/{AUTH_USER_UID}` with `{ "role": "owner" }`. Staff profiles use `{ "role": "staff" }`. Profile role changes must be made by a trusted project owner in the Firebase console/Admin SDK; clients cannot grant themselves a role.
 8. Sign in at `/admin`, add services, then configure real opening hours under **Availability**. Booking slots stay unavailable until business hours are explicitly configured.
-9. Build and publish the site:
+9. Connect the GitHub repository to Vercel with the Vite framework preset, build command `npm run build`, and output directory `dist`. The included `vercel.json` sends `/admin` to the SPA entry point.
 
    ```sh
    npm run build
-   firebase deploy --only hosting
    ```
 
 ## Reservation behavior
@@ -52,7 +51,7 @@ Responsive M13 Recovery Hub website with a Firebase-backed reservation flow, sta
 - `profiles/{uid}`: staff role; read-only to clients.
 - `reservationLocks/{yyyy-mm-dd}`: server-only lock records used by reservation transactions.
 
-Review `firestore.rules` before deployment and configure Firebase billing/region and account recovery policy for the selected project. Firebase configuration is intentionally left blank until the project is set up.
+Review `firestore.rules` before deployment and configure Firebase billing/region and account recovery policy for the selected project. The Firebase web configuration is public and points to the M13 project; optional `VITE_FIREBASE_*` values override it at build time. Keep service-account credentials out of the frontend and repository.
 
 The current implementation covers the public landing page, Firebase reservation workflow, service publishing, reservation status actions, and weekly availability. The larger brief's offer management, announcement/countdown editor, full website content editor, gallery/testimonials, customer CRM, advanced calendar, and notification integrations are not implemented yet.
 
