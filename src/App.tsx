@@ -22,12 +22,16 @@ import {
   ArrowDownRight,
   ArrowRight,
   ArrowUpRight,
+  Activity,
   CalendarDays,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Clock3,
   Instagram,
   LoaderCircle,
   LockKeyhole,
+  LogOut,
   MapPin,
   Plus,
   ShieldCheck,
@@ -109,9 +113,8 @@ function Landing({
   serviceError: string;
   onBook: (service: Service) => void;
 }) {
-  const [menuOpen, setMenuOpen] = useState(false);
   const [headerCompact, setHeaderCompact] = useState(false);
-  const closeMenu = () => setMenuOpen(false);
+  const [activeSection, setActiveSection] = useState("");
   const publishedServices = services.filter((service) => service.isPublished);
 
   useEffect(() => {
@@ -121,39 +124,41 @@ function Landing({
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const revealItems = document.querySelectorAll<HTMLElement>("[data-reveal]");
+    let revealObserver: IntersectionObserver | undefined;
     if (reducedMotion || !("IntersectionObserver" in window)) {
       revealItems.forEach((item) => item.classList.add("is-visible"));
     } else {
-      const observer = new IntersectionObserver((entries) => {
+      revealObserver = new IntersectionObserver((entries) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting) {
             entry.target.classList.add("is-visible");
-            observer.unobserve(entry.target);
+            revealObserver?.unobserve(entry.target);
           }
         });
       }, { threshold: 0.12 });
-      revealItems.forEach((item) => observer.observe(item));
-      return () => {
-        window.removeEventListener("scroll", updateHeader);
-        observer.disconnect();
-      };
+      revealItems.forEach((item) => revealObserver?.observe(item));
     }
 
-    return () => window.removeEventListener("scroll", updateHeader);
-  }, []);
+    let sectionObserver: IntersectionObserver | undefined;
+    if ("IntersectionObserver" in window) {
+      sectionObserver = new IntersectionObserver((entries) => {
+        const visibleSection = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((first, second) => first.boundingClientRect.top - second.boundingClientRect.top)[0];
+        if (visibleSection) setActiveSection(visibleSection.target.id);
+      }, { rootMargin: "-20% 0px -70% 0px" });
+      ["about", "services", "community", "contact"].forEach((id) => {
+        const section = document.getElementById(id);
+        if (section) sectionObserver?.observe(section);
+      });
+    }
 
-  useEffect(() => {
-    if (!menuOpen) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeMenu();
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    document.body.classList.add("menu-is-open");
     return () => {
-      window.removeEventListener("keydown", closeOnEscape);
-      document.body.classList.remove("menu-is-open");
+      window.removeEventListener("scroll", updateHeader);
+      revealObserver?.disconnect();
+      sectionObserver?.disconnect();
     };
-  }, [menuOpen]);
+  }, []);
 
   const openBooking = (service?: Service) => {
     if (service) {
@@ -169,43 +174,26 @@ function Landing({
 
   return (
     <>
-      <div className={`site-header-wrap${headerCompact ? " is-compact" : ""}${menuOpen ? " menu-open" : ""}`}>
+      <div className={`site-header-wrap${headerCompact ? " is-compact" : ""}`}>
         <div className="topline">
           <span>HELIÓPOLIS <i /> CAIRO, EGYPT</span>
           <span className="topline-right">M13 RECOVERY HUB <span className="topline-divider">/</span> EST. FOR THE WORK</span>
         </div>
         <header className="site-header">
-          <a className="brand" href="#home" aria-label="M13 Recovery Hub home" onClick={closeMenu}>
+          <a className="brand" href="#home" aria-label="M13 Recovery Hub home">
             <img className="brand-logo-light" src="/assets/m13-recovery-hub-white.png" alt="" />
             <img className="brand-logo-dark" src="/assets/m13-recovery-hub-navy.png" alt="M13 Recovery Hub" />
           </a>
-          <button
-            className="mobile-menu"
-            onClick={() => setMenuOpen(!menuOpen)}
-            aria-label={menuOpen ? "Close navigation" : "Open navigation"}
-            aria-expanded={menuOpen}
-            aria-controls="main-nav"
-          >
-            <span className="mobile-menu-label">{menuOpen ? "CLOSE" : "MENU"}</span>
-            <span className={`hamburger-icon${menuOpen ? " is-open" : ""}`} aria-hidden="true">
-              <i /><i /><i />
-            </span>
-          </button>
-          <nav id="main-nav" className={menuOpen ? "nav-links nav-open" : "nav-links"} aria-label="Main navigation">
-            <div className="mobile-nav-heading">
-              <span>EXPLORE M13</span>
-              <span>HELIÓPOLIS / CAIRO</span>
-            </div>
-            <a href="#about" onClick={closeMenu}>ABOUT</a>
-            <a href="#services" onClick={closeMenu}>SERVICES</a>
-            <a href="#community" onClick={closeMenu}>COMMUNITY</a>
-            <a href="#contact" onClick={closeMenu}>CONTACT</a>
-            <button className="nav-book" onClick={() => { closeMenu(); openBooking(); }}>
+          <nav className="nav-links" aria-label="Main navigation">
+            <a href="#about">ABOUT</a>
+            <a href="#services">SERVICES</a>
+            <a href="#community">COMMUNITY</a>
+            <a href="#contact">CONTACT</a>
+            <button className="nav-book" onClick={() => openBooking()}>
               BOOK A SESSION <ArrowUpRight size={15} />
             </button>
           </nav>
         </header>
-        {menuOpen && <button className="menu-scrim" onClick={closeMenu} aria-label="Close navigation" />}
       </div>
 
       <main className="public-site">
@@ -360,6 +348,13 @@ function Landing({
           </div>
         </footer>
       </main>
+      <nav className="mobile-dock public-mobile-dock" aria-label="Mobile navigation">
+        <a className={activeSection === "about" ? "dock-active" : undefined} aria-current={activeSection === "about" ? "location" : undefined} href="#about" aria-label="About M13"><Activity size={17} /><span>ABOUT</span></a>
+        <a className={activeSection === "services" ? "dock-active" : undefined} aria-current={activeSection === "services" ? "location" : undefined} href="#services" aria-label="Services"><Sparkles size={17} /><span>SERVICES</span></a>
+        <a className={activeSection === "community" ? "dock-active" : undefined} aria-current={activeSection === "community" ? "location" : undefined} href="#community" aria-label="Community"><Instagram size={17} /><span>COMMUNITY</span></a>
+        <a className={activeSection === "contact" ? "dock-active" : undefined} aria-current={activeSection === "contact" ? "location" : undefined} href="#contact" aria-label="Contact"><MapPin size={17} /><span>CONTACT</span></a>
+        <button className="dock-book" type="button" onClick={() => openBooking()}><CalendarDays size={17} /><span>BOOK</span></button>
+      </nav>
     </>
   );
 }
@@ -604,6 +599,8 @@ function Admin() {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [isStaff, setIsStaff] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [activeDashboardSection, setActiveDashboardSection] = useState("reservations");
   const [accessError, setAccessError] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -618,6 +615,24 @@ function Admin() {
   const [serviceDuration, setServiceDuration] = useState("60");
   const [servicePrice, setServicePrice] = useState("");
   const [adminMessage, setAdminMessage] = useState("");
+
+  useEffect(() => {
+    if (!isStaff) return;
+    const sectionIds = ["reservations", "services-admin", "hours-admin"];
+    const updateActiveSection = () => {
+      let activeSection = sectionIds[0];
+      for (const id of sectionIds) {
+        const section = document.getElementById(id);
+        if (section && section.getBoundingClientRect().top <= window.innerHeight * 0.4) {
+          activeSection = id;
+        }
+      }
+      setActiveDashboardSection(activeSection);
+    };
+    updateActiveSection();
+    window.addEventListener("scroll", updateActiveSection, { passive: true });
+    return () => window.removeEventListener("scroll", updateActiveSection);
+  }, [isStaff]);
 
   useEffect(() => {
     if (!auth) {
@@ -787,18 +802,30 @@ function Admin() {
   }
 
   return (
-    <div className="dashboard">
+    <div className={`dashboard${sidebarCollapsed ? " dashboard-sidebar-collapsed" : ""}`}>
       <aside className="dashboard-sidebar">
-        <a href="/" className="dash-brand"><img src="/assets/m13-recovery-hub-white.png" alt="M13 Recovery Hub" /></a>
+        <div className="dash-brand-row">
+          <a href="/" className="dash-brand"><img src="/assets/m13-recovery-hub-white.png" alt="M13 Recovery Hub" /></a>
+          <button
+            className="dashboard-sidebar-toggle"
+            type="button"
+            aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!sidebarCollapsed}
+            title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
+          >
+            {sidebarCollapsed ? <ChevronRight size={17} /> : <ChevronLeft size={17} />}
+          </button>
+        </div>
         <span className="section-marker">BUSINESS ADMIN</span>
-        <nav>
-          <a className="dash-nav-active" href="#reservations"><CalendarDays size={17} /> Reservations</a>
-          <a href="#services-admin"><Sparkles size={17} /> Services</a>
-          <a href="#hours-admin"><Clock3 size={17} /> Availability</a>
+        <nav className="mobile-dock dashboard-mobile-dock" aria-label="Admin sections">
+          <a className={activeDashboardSection === "reservations" ? "dash-nav-active" : undefined} aria-current={activeDashboardSection === "reservations" ? "location" : undefined} href="#reservations" aria-label="Reservations" title={sidebarCollapsed ? "Reservations" : undefined}><CalendarDays size={17} /><span>Reservations</span></a>
+          <a className={activeDashboardSection === "services-admin" ? "dash-nav-active" : undefined} aria-current={activeDashboardSection === "services-admin" ? "location" : undefined} href="#services-admin" aria-label="Services" title={sidebarCollapsed ? "Services" : undefined}><Sparkles size={17} /><span>Services</span></a>
+          <a className={activeDashboardSection === "hours-admin" ? "dash-nav-active" : undefined} aria-current={activeDashboardSection === "hours-admin" ? "location" : undefined} href="#hours-admin" aria-label="Availability" title={sidebarCollapsed ? "Availability" : undefined}><Clock3 size={17} /><span>Availability</span></a>
         </nav>
         <div className="dash-sidebar-bottom">
-          <span><span className="status-dot" /> FIREBASE CONNECTED</span>
-          <button onClick={() => void signOut(auth!)}>SIGN OUT <ArrowUpRight size={14} /></button>
+          <span><span className="status-dot" /><span className="dash-status-label">FIREBASE CONNECTED</span></span>
+          <button aria-label="Sign out" onClick={() => void signOut(auth!)}><LogOut size={16} /><span className="dash-sign-out-label">SIGN OUT</span></button>
         </div>
       </aside>
       <div className="dashboard-main">
@@ -876,9 +903,14 @@ function Admin() {
                 return (
                   <div className="hours-row" key={key}>
                     <label className="day-check"><input type="checkbox" checked={current.enabled} onChange={(event) => setHours({ ...hours, [key]: { ...current, enabled: event.target.checked } })} />{label}</label>
-                    <input type="time" aria-label={`${label} opening time`} value={current.open} required={current.enabled} disabled={!current.enabled} onChange={(event) => setHours({ ...hours, [key]: { ...current, open: event.target.value } })} />
-                    <span>TO</span>
-                    <input type="time" aria-label={`${label} closing time`} value={current.close} required={current.enabled} disabled={!current.enabled} onChange={(event) => setHours({ ...hours, [key]: { ...current, close: event.target.value } })} />
+                    <div className="hours-time">
+                      <span>OPEN</span>
+                      <input type="time" aria-label={`${label} opening time`} value={current.open} required={current.enabled} disabled={!current.enabled} onChange={(event) => setHours({ ...hours, [key]: { ...current, open: event.target.value } })} />
+                    </div>
+                    <div className="hours-time">
+                      <span>CLOSE</span>
+                      <input type="time" aria-label={`${label} closing time`} value={current.close} required={current.enabled} disabled={!current.enabled} onChange={(event) => setHours({ ...hours, [key]: { ...current, close: event.target.value } })} />
+                    </div>
                   </div>
                 );
               })}
