@@ -1,0 +1,49 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isStaff() {
+      return signedIn()
+        && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role in ['owner', 'staff'];
+    }
+
+    match /services/{serviceId} {
+      allow read: if resource.data.isPublished == true || isStaff();
+      allow create: if isStaff()
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.durationMinutes is int
+        && request.resource.data.durationMinutes >= 15
+        && request.resource.data.priceEgp is number
+        && request.resource.data.priceEgp >= 0;
+      allow update: if isStaff();
+      allow delete: if isStaff();
+    }
+
+    match /profiles/{userId} {
+      allow read: if signedIn() && (request.auth.uid == userId || isStaff());
+      allow write: if false;
+    }
+
+    match /reservations/{reservationId} {
+      allow read: if isStaff();
+      allow create: if false;
+      allow update: if isStaff()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'updatedAt'])
+        && request.resource.data.status in ['pending', 'confirmed', 'completed', 'cancelled', 'no-show'];
+      allow delete: if false;
+    }
+
+    match /businessSettings/{settingId} {
+      allow read, write: if isStaff();
+    }
+
+    match /reservationLocks/{lockId} {
+      allow read, write: if false;
+    }
+  }
+}
